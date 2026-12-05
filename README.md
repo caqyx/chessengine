@@ -2,7 +2,7 @@
 
 A chess game for the browser and the chess engine it plays against, both written from scratch.
 
-- **Game** (`index.html`, `game/`): plain HTML/CSS/JS, no build step, no dependencies. Play against the engine or a second person, with clocks, move list, takebacks, an analysis mode (eval bar, best-move arrow, engine line) and FEN/PGN import and export.
+- **Game** (`index.html`, `game/`): plain HTML/CSS/JS, no build step, no dependencies. Play against the engine or a second person, with clocks, move list, takebacks, an analysis mode (eval bar, best-move arrow, engine line), a game review (every move graded Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder, plus each player's precision) and FEN/PGN import and export.
 - **Engine** (`engine/`): Tessera, a C++17 alpha-beta engine with a neural-network evaluation trained on its own games and on positions evaluated by Stockfish (from the public Lichess database). One code base builds a native UCI binary (for GUIs and testing) and a 480 kB WebAssembly module that runs inside the page in a Web Worker.
 
 ## Play
@@ -84,6 +84,12 @@ Measured against Stockfish (on the owner's PC, 2026-11-12): against Stockfish wi
 
 `rate.html` plays Tessera against Stockfish (the small single-threaded browser build, vendored in `third_party/stockfish/` under the GPLv3) with Stockfish's strength capped via `UCI_Elo`. The cap follows the running estimate, both engines get the same time per move, and the page shows an Elo estimate with a 95% interval. About 20 games give roughly +/-150; it works on a phone. The number is a rough placement: the cap was calibrated by Stockfish's authors at much longer time controls.
 
+## Game review
+
+After a game (or for any game loaded from PGN), **Review game** under the move list searches every position at full strength (Level 10) for a chosen time per move, 3 s by default. Each move then carries a badge in the move list, and the panel shows each player's precision and how many moves got each grade; stepping through the moves shows a line about the move on the board and the engine's better move.
+
+How a move is graded (`game/js/review.js`): every score becomes a winning chance for the player who moved (the logistic curve Lichess uses), and the grade comes from how much of that chance the move gave away compared with the engine's best move: Best (the engine's move or one as good), Excellent (< 2 %), Good (< 5 %), Inaccuracy (< 10 %), Mistake (< 20 %), Blunder. On top of that: **Book** while the game follows a well-known opening line; **Brilliant** for a best or excellent move that gives up a piece (the opponent can win at least a minor piece for a pawn by plain captures) and still leaves the player at least equal; **Great** for the only good move, measured with a second search that leaves the best move out (`go searchmoves`); **Miss** for a move that lets an opponent's mistake or blunder go unpunished. Precision follows Lichess's published accuracy formula: an accuracy per move from the winning chance lost, averaged per player as the mean of a volatility-weighted mean and the harmonic mean. The grades are this repository's own rules in the spirit of the familiar review tools, not a copy of any of them, and Tessera's verdicts will differ from another engine's in close positions.
+
 ## Layout
 
 ```
@@ -91,6 +97,8 @@ index.html                 the game
 rate.html                  in-browser rating match against capped Stockfish
 third_party/stockfish/     Stockfish.js lite build (GPLv3, not part of Tessera)
 game/js/chess.js           rules: legal moves, FEN, SAN, PGN, draw rules (perft-tested)
+game/js/review.js          game review: move grades and precision (node game/test/review.test.mjs)
+game/js/opening-book.js    the opening lines behind the "Book" grade
 game/js/*.js, game/css/    UI
 game/test/rules.test.mjs   node game/test/rules.test.mjs
 engine/src/                engine sources

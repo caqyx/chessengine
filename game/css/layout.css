@@ -462,7 +462,7 @@
     );
     display: grid;
     grid-template-columns: var(--board) var(--panel);
-    grid-template-rows: var(--bar) auto auto minmax(0, 1fr) auto auto auto var(--bar);
+    grid-template-rows: var(--bar) auto auto minmax(0, 1fr) auto auto auto auto var(--bar);
     grid-template-areas:
       'top     head'
       'board   status'
@@ -471,6 +471,7 @@
       'board   nav'
       'board   actions'
       'board   analysis'
+      'board   review'
       'bottom  notice';
     column-gap: var(--gap);
     width: max-content;
@@ -640,6 +641,11 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  .review {
+    grid-area: review;
+    padding: 12px 0 0;
   }
 
   .app > .notice {

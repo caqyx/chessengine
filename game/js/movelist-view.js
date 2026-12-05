@@ -12,20 +12,27 @@ function element(tag, className, text) {
   return node;
 }
 
-function moveButton(san, ply) {
+/** Grade names and symbols are passed in by the controller, so this view needs no review code. */
+function moveButton(san, ply, tag) {
   const button = element('button', 'move', san);
   button.type = 'button';
   button.dataset.ply = String(ply);
+  if (tag) {
+    const badge = element('span', `review-badge move-badge tag-${tag.label}`, tag.symbol);
+    badge.title = tag.name;
+    button.append(badge);
+    button.setAttribute('aria-label', `${san}, ${tag.name}`);
+  }
   return button;
 }
 
 /** Groups SAN moves into rows of { number, white, black } where a side is { san, ply } or null. */
-function buildRows(sans, firstNumber, blackStarts) {
+function buildRows(sans, firstNumber, blackStarts, tags = []) {
   const rows = [];
   let number = firstNumber;
   sans.forEach((san, index) => {
     const whiteMoved = (index % 2 === 0) !== blackStarts;
-    const entry = { san, ply: index + 1 };
+    const entry = { san, ply: index + 1, tag: tags[index] ?? null };
     if (whiteMoved) {
       rows.push({ number, white: entry, black: null });
     } else {
@@ -40,8 +47,8 @@ function buildRows(sans, firstNumber, blackStarts) {
 function rowNode(row) {
   const item = element('li', 'move-row');
   item.append(element('span', 'move-number', `${row.number}.`));
-  item.append(row.white ? moveButton(row.white.san, row.white.ply) : element('span', 'move move-gap', '...'));
-  if (row.black) item.append(moveButton(row.black.san, row.black.ply));
+  item.append(row.white ? moveButton(row.white.san, row.white.ply, row.white.tag) : element('span', 'move move-gap', '...'));
+  if (row.black) item.append(moveButton(row.black.san, row.black.ply, row.black.tag));
   return item;
 }
 
@@ -69,7 +76,7 @@ export function createMoveListView(root, { onSelect }) {
   });
 
   function rebuild(model) {
-    const rows = buildRows(model.sans, model.firstNumber, model.blackStarts);
+    const rows = buildRows(model.sans, model.firstNumber, model.blackStarts, model.tags);
     if (rows.length === 0) {
       root.replaceChildren(element('li', 'moves-empty', 'Moves will appear here.'));
     } else {
@@ -91,10 +98,13 @@ export function createMoveListView(root, { onSelect }) {
 
   return {
     /**
-     * @param {{sans: string[], firstNumber: number, blackStarts: boolean, currentPly: number}} model
+     * @param {{sans: string[], firstNumber: number, blackStarts: boolean, currentPly: number,
+     *          tags?: ({label: string, symbol: string, name: string}|null)[]}} model
+     *        tags: the review grade of each move (index = ply - 1), when the game was reviewed
      */
     render(model) {
-      const signature = `${model.firstNumber}|${model.blackStarts}|${model.sans.join(' ')}`;
+      const tagText = (model.tags ?? []).map((tag) => tag?.label ?? '').join(',');
+      const signature = `${model.firstNumber}|${model.blackStarts}|${model.sans.join(' ')}|${tagText}`;
       if (signature !== builtFor) {
         rebuild(model);
         builtFor = signature;

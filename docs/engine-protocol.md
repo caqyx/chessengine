@@ -34,6 +34,7 @@ game/js/engine-client.js  --postMessage(string)-->  engine/web/engine-worker.js 
 | `go nodes <n>` | same |
 | `go wtime <ms> btime <ms> [winc <ms>] [binc <ms>] [movestogo <n>]` | same |
 | `go infinite` | same, but never finishes on its own in the web build (see Abort) |
+| `go ... searchmoves <m1> <m2> ...` | same, but only these root moves are searched (must be the last argument; illegal moves are ignored, and if none is left every move is searched). Such a search does not store the root position in the hash table |
 
 Moves are long algebraic: `e2e4`, `e7e8q`, castling as king move `e1g1`.
 
@@ -91,6 +92,8 @@ them.
 - engine move, with clock: `go wtime .. btime .. winc .. binc ..`
 - analysis: Level 10, `go movetime 3000`; hint: `go movetime 1200`
 - win-chance probe (setting "Win chance"): a second worker with `Hash 8`, `Opening Variety false`, Level 10, then `position ...`, `go movetime 500` on the human's turn; only the `wdl` values are used and its `bestmove` is discarded. The playing engine's worker is never used for probes.
+
+- game review: a third worker with `Hash 64`, `Opening Variety false`, Level 10. For every position of the game `go movetime T` (T chosen by the person, 1-10 s, default 3 s); where the game's move was the engine's best move, a second `go movetime T/2 searchmoves <all other legal moves>` gives the score of the next best move. Only the final score and the bestmove are used.
 
 At low levels the engine answers in a few milliseconds, so the game holds the
 reply back until at least 300 ms have passed.

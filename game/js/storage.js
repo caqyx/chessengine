@@ -7,6 +7,7 @@
 
 const GAME_KEY = 'chess.game.v1';
 const SETTINGS_KEY = 'chess.settings.v1';
+const REVIEW_KEY = 'chess.review.v1';
 
 export const DEFAULT_SETTINGS = {
   /** 'auto' follows the system; 'light' and 'dark' are explicit choices. */
@@ -19,7 +20,12 @@ export const DEFAULT_SETTINGS = {
   sound: true,
   /** Options last used in the New game dialog. */
   newGame: null,
+  /** Game review: engine time per position, in ms. */
+  reviewMs: 3000,
 };
+
+/** Choices for the game review's time per position. */
+export const REVIEW_TIMES_MS = [1000, 3000, 5000, 10000];
 
 function readJson(key) {
   try {
@@ -47,6 +53,7 @@ export function loadSettings() {
   settings.showLegalMoves = settings.showLegalMoves !== false;
   settings.winChance = settings.winChance !== false;
   settings.sound = settings.sound !== false;
+  if (!REVIEW_TIMES_MS.includes(settings.reviewMs)) settings.reviewMs = DEFAULT_SETTINGS.reviewMs;
   return settings;
 }
 
@@ -61,4 +68,13 @@ export function loadSavedGame() {
 
 export function saveGame(data) {
   return writeJson(GAME_KEY, data);
+}
+
+/** @returns {object|null} the last finished game review ({ signature, movetimeMs, result }) */
+export function loadSavedReview() {
+  return readJson(REVIEW_KEY);
+}
+
+export function saveReview(data) {
+  return writeJson(REVIEW_KEY, data);
 }
