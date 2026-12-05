@@ -7,6 +7,7 @@ import { createBoardView } from './board-view.js';
 import { attachBoardInput } from './input.js';
 import { createMoveListView } from './movelist-view.js';
 import { createPanelView } from './panel-view.js';
+import { createReviewView } from './review-view.js';
 import { createController } from './controller.js';
 import { createImportDialog, createMenuDialog, createNewGameDialog, isAnyDialogOpen } from './dialogs.js';
 import { ENGINE_WORKER_URL, EngineClient, STUB_WORKER_URL } from './engine-client.js';
@@ -14,6 +15,7 @@ import { createSound } from './sound.js';
 
 const TOAST_MS = 2200;
 const PROBE_HASH_MB = 8;
+const REVIEW_HASH_MB = 64;
 
 function byId(id) {
   return document.getElementById(id);
@@ -167,12 +169,25 @@ function start() {
     hashMb: PROBE_HASH_MB,
     engineOptions: { 'Opening Variety': false },
   });
+  // The game review searches every position of a finished game, in a worker of its own, so it
+  // can run while the person steps through the moves or uses Analysis.
+  const reviewEngine = new EngineClient({
+    workerUrl: engineWorkerUrl(),
+    stubUrl: null,
+    hashMb: REVIEW_HASH_MB,
+    engineOptions: { 'Opening Variety': false },
+  });
   const views = {
     board: createBoardView(byId('board')),
     moves: createMoveListView(byId('moves'), { onSelect: (ply) => controller.goTo(ply) }),
     panel: createPanelView(),
+    review: createReviewView({
+      onStart: () => controller.startReview(),
+      onCancel: () => controller.cancelReview(),
+      onTime: (ms) => controller.setReviewTime(ms),
+    }),
   };
-  controller = createController({ views, engine, probeEngine, toast, applyTheme, sound: createSound() });
+  controller = createController({ views, engine, probeEngine, reviewEngine, toast, applyTheme, sound: createSound() });
 
   const dialogs = {};
   const menuActions = createMenuActions(controller, dialogs, toast);

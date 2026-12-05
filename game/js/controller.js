@@ -58,7 +58,17 @@ import {
   uciToArrow,
   whiteShare,
 } from './analysis.js';
-import { loadSavedGame, loadSettings, saveGame, saveSettings } from './storage.js';
+import {
+  REVIEW_TIMES_MS,
+  loadSavedGame,
+  loadSavedReview,
+  loadSettings,
+  saveGame,
+  saveReview,
+  saveSettings,
+} from './storage.js';
+import { LABEL_INFO, classifyGame } from './review.js';
+import { runReview } from './review-runner.js';
 
 const ANALYSIS_MS = 3000;
 const HINT_MS = 1200;
@@ -88,10 +98,11 @@ function delay(ms) {
  * @param {{board: object, moves: object, panel: object}} deps.views
  * @param {import('./engine-client.js').EngineClient} deps.engine
  * @param {import('./engine-client.js').EngineClient} deps.probeEngine  for win-chance probes only
+ * @param {import('./engine-client.js').EngineClient} deps.reviewEngine  for the game review only
  * @param {(message: string) => void} deps.toast
  * @param {(theme: 'auto'|'light'|'dark') => boolean} deps.applyTheme  returns true when dark is shown
  */
-export function createController({ views, engine, probeEngine, toast, applyTheme, sound }) {
+export function createController({ views, engine, probeEngine, reviewEngine, toast, applyTheme, sound }) {
   const settings = loadSettings();
   const clock = createClock({ onTick: renderClocks, onFlag: handleFlag });
 
@@ -125,6 +136,13 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
   /** The user's markings on the shown position (right mouse button): { arrows, squares }. */
   let marks = { arrows: [], squares: [] };
   let markPreview = null;
+  /**
+   * The game review: { signature, status: 'idle'|'running'|'done', progress: { done, total },
+   * result } where signature names the moves it belongs to and result is classifyGame() output.
+   */
+  let review = null;
+  /** Changes with every review started or cancelled, so a stale run cannot write its result. */
+  let reviewRun = 0;
   /** Sides whose low-time warning has sounded; cleared when that clock is above the limit again. */
   const lowTimeWarned = { w: false, b: false };
   sound.setEnabled(settings.sound);
@@ -146,6 +164,7 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
     const wanted = desiredTask();
     syncTask(wanted);
     syncProbe(wanted);
+    syncReview();
   }
 
   function syncTask(wanted) {
@@ -303,6 +322,137 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
   function forgetHint() {
     hint = null;
     hintWanted = false;
+  }
+
+  // -- game review ---------------------------------------------------------------------
+
+  /** Names the exact game a review belongs to: start position and every move. */
+  function reviewSignature() {
+    return `${game.chess.startFen()}|${game.chess.uciMoves().join(' ')}`;
+  }
+
+  /** The review of the game as it is now, or null (none yet, or the moves changed since). */
+  function currentReview() {
+    return review && review.signature === reviewSignature() ? review : null;
+  }
+
+  function reviewAllowed() {
+    return analysisAllowed(game) && livePly(game) > 0;
+  }
+
+  /** A running review stops when its game changes (undo, new game) or review is no longer allowed. */
+  function syncReview() {
+    if (review?.status !== 'running') return;
+    if (currentReview() && reviewAllowed()) return;
+    stopReview();
+  }
+
+  function stopReview() {
+    reviewRun++;
+    reviewEngine.cancel();
+    if (review?.status === 'running') review = review.result ? { ...review, status: 'done' } : null;
+  }
+
+  /** The last finished review, when it belongs to this game. */
+  function restoreReview() {
+    const saved = loadSavedReview();
+    if (!saved || saved.signature !== reviewSignature() || !saved.result?.plies) return null;
+    if (saved.result.plies.length !== livePly(game)) return null;
+    return { signature: saved.signature, status: 'done', progress: { done: 0, total: 0 }, result: saved.result };
+  }
+
+  function startReview() {
+    if (!reviewAllowed()) {
+      toast('The review opens when the game is over.');
+      return;
+    }
+    // A review that is run again keeps showing the previous result until the new one is done
+    // (and keeps it when the new run is cancelled).
+    const previous = currentReview()?.result ?? null;
+    stopReview();
+    const run = ++reviewRun;
+    const signature = reviewSignature();
+    const moves = game.moves.slice();
+    review = { signature, status: 'running', progress: { done: 0, total: moves.length + 1 }, result: previous };
+    render();
+    runReview({
+      engine: reviewEngine,
+      startFen: game.chess.startFen(),
+      moves,
+      finalChess: game.chess,
+      movetimeMs: settings.reviewMs,
+      onProgress: (done, total) => {
+        if (run !== reviewRun) return;
+        review.progress = { done, total };
+        queueRender();
+      },
+    }).then((evals) => {
+      if (run !== reviewRun) return;
+      if (!evals) {
+        review = previous ? { ...review, status: 'done' } : null;
+        toast('The engine is not available, so the game cannot be reviewed.');
+        render();
+        return;
+      }
+      const result = classifyGame({ startFen: game.chess.startFen(), moves, evals });
+      review = { signature, status: 'done', progress: review.progress, result };
+      saveReview({ signature, movetimeMs: settings.reviewMs, result });
+      render();
+    });
+  }
+
+  function reviewPlayers(result) {
+    const player = (color) => ({ name: sideName(color), ...result.players[color] });
+    return { w: player('w'), b: player('b') };
+  }
+
+  const COMMENT_PHRASES = {
+    brilliant: 'is brilliant.',
+    great: 'is a great move, the only good one.',
+    best: 'is the best move.',
+    excellent: 'is excellent.',
+    good: 'is good.',
+    book: 'is a book move.',
+    inaccuracy: 'is an inaccuracy.',
+    mistake: 'is a mistake.',
+    miss: 'is a miss: it lets the opponent off the hook.',
+    blunder: 'is a blunder.',
+  };
+
+  /** "12... Nf6 is a mistake. Best was Bd6." for the move that led to the shown position. */
+  function reviewComment(result, ply) {
+    const entry = ply > 0 ? result.plies[ply - 1] : null;
+    if (!entry) return null;
+    const first = firstMoveInfo(game);
+    const halfMoves = ply - 1 + (first.blackStarts ? 1 : 0);
+    const number = first.number + Math.floor(halfMoves / 2);
+    const moveText = `${number}${halfMoves % 2 === 0 ? '.' : '...'} ${game.moves[ply - 1].san}`;
+    const showBest = !['brilliant', 'great', 'best', 'book'].includes(entry.label) && entry.bestSan;
+    return {
+      label: entry.label,
+      text: `${moveText} ${COMMENT_PHRASES[entry.label]}${showBest ? ` Best was ${entry.bestSan}.` : ''}`,
+    };
+  }
+
+  function reviewModel(ply) {
+    const shown = currentReview();
+    const result = shown?.result ?? null;
+    return {
+      visible: reviewAllowed(),
+      status: shown?.status ?? 'idle',
+      times: REVIEW_TIMES_MS,
+      movetimeMs: settings.reviewMs,
+      progress: shown?.progress ?? { done: 0, total: 0 },
+      players: result ? reviewPlayers(result) : null,
+      comment: result ? reviewComment(result, ply) : null,
+    };
+  }
+
+  /** The grade of each move for the move list, while a review of this game is shown. */
+  function reviewTags() {
+    const result = currentReview()?.result;
+    if (!result) return undefined;
+    return result.plies.map((entry) => ({ label: entry.label, ...LABEL_INFO[entry.label] }));
   }
 
   // -- clock ----------------------------------------------------------------------
@@ -528,6 +678,7 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
       firstNumber: first.number,
       blackStarts: first.blackStarts,
       currentPly: ply,
+      tags: reviewTags(),
     };
   }
 
@@ -545,6 +696,7 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
       winChance: winChanceModel(over),
       notice: engineNotice,
     });
+    views.review.render(reviewModel(ply));
     // Last: the list scrolls its current move into view, and the panel above can change its height.
     views.moves.render(moveListModel(ply));
   }
@@ -650,6 +802,7 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
   // -- replacing the game -----------------------------------------------------------------
 
   function replaceGame(next) {
+    stopReview();
     engine.cancel();
     probeEngine.cancel();
     clearTimeout(probeTimer);
@@ -671,6 +824,7 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
     engine.newGame();
     engine.setLevel(game.level);
     probeEngine.newGame();
+    review = restoreReview();
     syncClockToGame();
     commit();
   }
@@ -710,6 +864,7 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
       const fresh = () => createGame({ ...DEFAULT_OPTIONS });
       game = restored ?? fresh();
       gameSerial++;
+      review = restoreReview();
       engine.setLevel(game.level);
       engine.init();
       syncClockToGame();
@@ -780,6 +935,21 @@ export function createController({ views, engine, probeEngine, toast, applyTheme
       forgetHint();
       commit();
       sound.play('end');
+    },
+
+    startReview,
+
+    cancelReview() {
+      stopReview();
+      render();
+    },
+
+    /** Engine time per position for the next review. */
+    setReviewTime(ms) {
+      if (!REVIEW_TIMES_MS.includes(ms)) return;
+      settings.reviewMs = ms;
+      saveSettings(settings);
+      render();
     },
 
     toggleAnalysis() {

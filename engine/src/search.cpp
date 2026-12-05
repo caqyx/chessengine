@@ -104,6 +104,19 @@ static int SelDepth, RootDepth, NmpMinPly;
 static u64 StartTime, HardLimit;
 static u64 NodeLimit;
 static Move RootBest;
+static Move RootFilter[MAX_MOVES];
+static int RootFilterN = 0;      // 0 = search every root move
+
+void search_set_root_filter(const Move* moves, int n) {
+    RootFilterN = 0;
+    for (int i = 0; i < n && i < MAX_MOVES; i++) RootFilter[RootFilterN++] = moves[i];
+}
+
+static inline bool root_allowed(Move m) {
+    if (!RootFilterN) return true;
+    for (int i = 0; i < RootFilterN; i++) if (RootFilter[i] == m) return true;
+    return false;
+}
 static int Level = 10, LevelNoise = 0, LevelDepth = 0;
 static int NoiseAmp = 0;          // noise actually used by the running search
 bool OpeningVariety = OPENING_VARIETY_DEFAULT;
@@ -540,6 +553,7 @@ static int search(Position& pos, Stack* ss, int alpha, int beta, int depth, bool
 
     while ((m = mp.next(skipQuiets)) != MOVE_NONE) {
         if (m == excluded || !pos.legal(m)) continue;
+        if (root && !root_allowed(m)) continue;
         moveCount++;
         const bool quiet = !is_noisy(m);
         const bool givesCheck = pos.gives_check(m);
@@ -642,7 +656,8 @@ static int search(Position& pos, Stack* ss, int alpha, int beta, int depth, bool
 
     if (best >= beta && bestMove) update_histories(pos, ss, bestMove, depth, quiets, nQ, noisies, nN);
 
-    if (!excluded) {
+    // A root search restricted by `searchmoves` does not know the position's real value: do not store it.
+    if (!excluded && !(root && RootFilterN)) {
         const int bound = best >= beta ? BOUND_LOWER : (pvNode && bestMove) ? BOUND_EXACT : BOUND_UPPER;
         tt_store(tte, key, bestMove, score_to_tt(best, ss->ply), rawEval, depth, bound);
 
@@ -758,6 +773,12 @@ SearchResult search_go(Position& pos, const Limits& lim, bool printInfo) {
         for (int i = 0; i < n; i++) if (pos.legal(buf[i])) legalMoves[nLegal++] = buf[i];
     }
     if (nLegal == 0) return res;
+    if (RootFilterN) {
+        int kept = 0;
+        for (int i = 0; i < nLegal; i++) if (root_allowed(legalMoves[i])) legalMoves[kept++] = legalMoves[i];
+        if (kept == 0) RootFilterN = 0;   // nothing usable: search everything
+        else nLegal = kept;
+    }
     RootBest = legalMoves[0];
 
     int maxDepth = lim.depth > 0 ? imin(lim.depth, MAX_PLY - 8) : MAX_PLY - 8;

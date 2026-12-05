@@ -35,6 +35,9 @@ void search_init();
 void search_clear();                 // forget everything learned (new game)
 bool search_set_level(int level);    // 1..10, 10 = full strength; returns true if it changed
 SearchResult search_go(Position& pos, const Limits& lim, bool printInfo);
+// UCI `go searchmoves`: restrict the next searches to these root moves (n = 0 clears the filter).
+// Moves that are not legal in the searched position are ignored; if none is left, all moves are searched.
+void search_set_root_filter(const Move* moves, int n);
 
 // Tiny string builder: the engine core has no libc.
 struct StrBuf {

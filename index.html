@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="game/css/base.css">
   <link rel="stylesheet" href="game/css/board.css">
   <link rel="stylesheet" href="game/css/layout.css">
+  <link rel="stylesheet" href="game/css/review.css">
   <script src="game/js/theme-boot.js"></script>
   <script type="module" src="game/js/main.js"></script>
 </head>
@@ -94,6 +95,38 @@
       <span class="analysis-depth" id="analysis-depth"></span>
       <span class="analysis-line" id="analysis-line"></span>
     </div>
+
+    <section class="review" id="review" aria-label="Game review" hidden>
+      <div class="review-start">
+        <button type="button" class="btn btn-solid" id="btn-review">Review game</button>
+        <label class="review-time">Engine time per move
+          <select class="review-select" id="select-review-time"></select>
+        </label>
+      </div>
+      <div class="review-progress" id="review-progress" hidden>
+        <div class="review-progress-bar" role="presentation"><span id="review-progress-fill"></span></div>
+        <span class="review-progress-text" id="review-progress-text" role="status"></span>
+        <button type="button" class="btn btn-link" id="btn-review-cancel">Cancel</button>
+      </div>
+      <div class="review-result" id="review-result" hidden>
+        <p class="review-comment" id="review-comment" role="status" hidden></p>
+        <table class="review-table">
+          <thead>
+            <tr>
+              <th scope="col" class="review-player" id="review-name-w"></th>
+              <th scope="col" class="review-label-head">Precision</th>
+              <th scope="col" class="review-player" id="review-name-b"></th>
+            </tr>
+            <tr class="review-precision-row">
+              <td class="review-precision" id="review-precision-w"></td>
+              <td></td>
+              <td class="review-precision" id="review-precision-b"></td>
+            </tr>
+          </thead>
+          <tbody id="review-counts"></tbody>
+        </table>
+      </div>
+    </section>
 
     <p class="notice" id="notice" role="status" hidden></p>
   </div>

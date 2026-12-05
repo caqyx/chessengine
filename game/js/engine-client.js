@@ -28,6 +28,7 @@ const NUMERIC_INFO_FIELDS = ['depth', 'seldepth', 'multipv', 'nodes', 'nps', 'ha
  * @property {number} [movetime]          fixed thinking time in ms (used when `clock` is absent)
  * @property {{wtime:number, btime:number, winc:number, binc:number}} [clock]
  * @property {number} [level]             1..10, overrides the level set with setLevel()
+ * @property {string[]} [searchMoves]     search only these root moves (UCI `go ... searchmoves`)
  *
  * @typedef {Object} EngineInfo
  * @property {number} [depth]
@@ -95,13 +96,14 @@ function positionCommand({ startFen, uciMoves = [] }) {
   return uciMoves.length ? `${base} moves ${uciMoves.join(' ')}` : base;
 }
 
-function goCommand({ movetime, clock }) {
+function goCommand({ movetime, clock, searchMoves }) {
+  const only = searchMoves?.length ? ` searchmoves ${searchMoves.join(' ')}` : '';
   if (clock) {
     const ms = (value) => Math.max(1, Math.round(value));
     const inc = (value) => Math.max(0, Math.round(value || 0));
-    return `go wtime ${ms(clock.wtime)} btime ${ms(clock.btime)} winc ${inc(clock.winc)} binc ${inc(clock.binc)}`;
+    return `go wtime ${ms(clock.wtime)} btime ${ms(clock.btime)} winc ${inc(clock.winc)} binc ${inc(clock.binc)}${only}`;
   }
-  return `go movetime ${Math.max(1, Math.round(movetime ?? 1000))}`;
+  return `go movetime ${Math.max(1, Math.round(movetime ?? 1000))}${only}`;
 }
 
 function clampLevel(level) {

@@ -142,6 +142,8 @@ static void cmd_setoption(Tokens& t) {
 }
 
 static void cmd_go(Tokens& t) {
+    Move filter[MAX_MOVES];
+    int nFilter = 0;
     Limits lim;
     lim.depth = 0; lim.nodes = 0; lim.movetime = 0; lim.movestogo = 0; lim.infinite = false;
     lim.time[0] = lim.time[1] = lim.inc[0] = lim.inc[1] = 0;
@@ -155,8 +157,17 @@ static void cmd_go(Tokens& t) {
         else if (str_eq(t.tok, "winc")) { if (t.next()) lim.inc[WHITE] = (int)imax<i64>(0, to_int(t.tok)); }
         else if (str_eq(t.tok, "binc")) { if (t.next()) lim.inc[BLACK] = (int)imax<i64>(0, to_int(t.tok)); }
         else if (str_eq(t.tok, "movestogo")) { if (t.next()) lim.movestogo = (int)to_int(t.tok); }
+        else if (str_eq(t.tok, "searchmoves")) {
+            // Every following token that is a legal move; searchmoves is the last argument.
+            while (t.next()) {
+                Move m = parse_move(Pos, t.tok);
+                if (m != MOVE_NONE && nFilter < MAX_MOVES) filter[nFilter++] = m;
+            }
+        }
     }
+    search_set_root_filter(filter, nFilter);
     SearchResult r = search_go(Pos, lim, true);
+    search_set_root_filter(nullptr, 0);
     StrBuf b;
     b.add("bestmove "); b.add_move(r.best);
     if (r.best != MOVE_NONE && r.ponder != MOVE_NONE) { b.add(" ponder "); b.add_move(r.ponder); }

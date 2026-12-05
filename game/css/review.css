@@ -1,0 +1,176 @@
+/*
+ * review.css - the game review: grade badges (in the move list and the review panel), the
+ * panel with its start row, progress bar and result table.
+ */
+
+/* -- grade colours ------------------------------------------------------------------------ */
+
+.tag-brilliant { --tag: #1b9e98; }
+.tag-great { --tag: #4f7fb0; }
+.tag-best { --tag: #6e9f3c; }
+.tag-excellent { --tag: #82a83f; }
+.tag-good { --tag: #7f9a73; }
+.tag-book { --tag: #9a7a58; }
+.tag-inaccuracy { --tag: #d9a521; }
+.tag-mistake { --tag: #dd7e1c; }
+.tag-miss { --tag: #d9573f; }
+.tag-blunder { --tag: #bf2f2a; }
+
+.review-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--tag);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: normal;
+}
+
+/* Inside a move button the badge sits after the SAN. */
+.move-badge {
+  margin-left: 5px;
+  vertical-align: 1px;
+}
+
+.move[aria-current] .move-badge {
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+
+/* -- panel ---------------------------------------------------------------------------------- */
+
+.review {
+  padding: 12px var(--pad) 0;
+}
+
+.review-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.review-start .btn {
+  flex: none;
+}
+
+.review-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.review-select {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.review-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  margin-top: 10px;
+}
+
+.review-progress-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--wash);
+  overflow: hidden;
+}
+
+.review-progress-bar span {
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  background: var(--ink);
+  transition: width 300ms ease;
+}
+
+.review-progress-text {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-progress .btn-link {
+  min-height: 36px;
+  font-size: 13px;
+}
+
+.review-result {
+  margin-top: 10px;
+}
+
+.review-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-table th,
+.review-table td {
+  padding: 1px 0;
+  text-align: center;
+}
+
+.review-player {
+  overflow: hidden;
+  max-width: 0;
+  width: 30%;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-label-head {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.review-precision {
+  padding-bottom: 6px !important;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.review-table tbody th {
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.review-table tbody th .review-badge {
+  margin-right: 8px;
+}
+
+.review-count {
+  font-weight: 600;
+}
+
+.review-comment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 1.35;
+}
