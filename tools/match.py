@@ -18,8 +18,11 @@ import concurrent.futures
 import math
 import os
 import subprocess
+import sys
 import threading
 import time
+
+import hashlib
 
 import chess
 import chess.engine
@@ -89,6 +92,63 @@ def parse_options(text):
             v = v.strip()
             opts[k.strip()] = True if v.lower() == "true" else False if v.lower() == "false" else v
     return opts
+
+
+FINGERPRINT = ["e2e4 e7e5 g1f3 b8c6 f1b5 a7a6", "d2d4 g8f6 c2c4 e7e6 b1c3 f8b4", "e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6"]
+
+
+def engine_identity(label, path, opts):
+    """Checks that an engine starts and that its EvalFile really loads; returns what makes it play the way it does.
+
+    The engine answers a network it cannot read with only an info line and then plays with its
+    built-in network, so a mistyped path would silently turn a match into the same engine against
+    itself (always exactly as many wins as losses)."""
+    exe = os.path.realpath(path)
+    setup = ["uci"] + [f"setoption name {k} value {str(v).lower() if isinstance(v, bool) else v}" for k, v in opts.items()]
+    try:
+        proc = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    except OSError as exc:
+        sys.exit(f"{label}: cannot start {path}: {exc}")
+
+    def ask(commands, until):
+        """Sends commands, returns the output up to and including the line starting with `until`."""
+        proc.stdin.write("\n".join(commands) + "\n")
+        proc.stdin.flush()
+        lines = []
+        while True:
+            line = proc.stdout.readline()
+            if not line:
+                sys.exit(f"{label}: {path} stopped unexpectedly")
+            lines.append(line.rstrip())
+            if line.startswith(until):
+                return lines
+
+    out = ask(setup + ["isready"], "readyok")
+    play = []
+    for moves in FINGERPRINT:                    # how it actually plays: identical programs give identical lines
+        found = ask(["ucinewgame", f"position startpos moves {moves}", "go nodes 3000"], "bestmove")
+        play += [l.split(" nodes ")[0] + " " + l.split(" pv ")[-1].split()[0] for l in found if " pv " in l]
+        play.append(found[-1])
+    proc.stdin.write("quit\n")
+    proc.stdin.close()
+    proc.wait()
+    out = "\n".join(out)
+    net = "built-in"
+    eval_file = next((v for k, v in opts.items() if k.lower() == "evalfile"), None)
+    if eval_file is not None:
+        if not os.path.isfile(str(eval_file)):
+            sys.exit(f"{label}: network file not found: {eval_file} (looked in {os.getcwd()})")
+        if "network loaded" not in out:
+            sys.exit(f"{label}: {path} could not load the network {eval_file}")
+        with open(eval_file, "rb") as f:
+            net = hashlib.sha256(f.read()).hexdigest()
+        print(f"{label}: {path} with network {eval_file} (sha256 {net[:12]})")
+    else:
+        print(f"{label}: {path} with its built-in network")
+    with open(exe, "rb") as f:
+        exe_hash = hashlib.sha256(f.read()).hexdigest()
+    others = sorted((k.lower(), str(v).lower()) for k, v in opts.items() if k.lower() != "evalfile")
+    return (exe_hash, net, others), play
 
 
 def score_cp(info, turn):
@@ -216,10 +276,17 @@ def main():
     ap.add_argument("--win-cp", type=int, default=900)
     ap.add_argument("--win-moves", type=int, default=4)
     ap.add_argument("--report", type=int, default=10)
+    ap.add_argument("--allow-same", action="store_true", help="play even if both engines are identical")
     args = ap.parse_args()
     base, _, inc = args.tc.partition("+")
     args.base, args.inc = float(base), float(inc or 0)
     args.o1, args.o2 = parse_options(args.opt1), parse_options(args.opt2)
+    id1 = engine_identity("engine 1", args.e1, args.o1)
+    id2 = engine_identity("engine 2", args.e2, args.o2)
+    if (id1[0] == id2[0] or id1[1] == id2[1]) and not args.allow_same:
+        sys.exit("Both engines play exactly the same moves (same program and network, or the network in the file "
+                 "is the built-in one): every pair of games is a mirror and the result is always 50%.\n"
+                 "Check --e1/--e2 and EvalFile, or pass --allow-same to play anyway.")
 
     results = {"w": 0, "d": 0, "l": 0, "errors": 0, "reasons": {}}
     lock = threading.Lock()
