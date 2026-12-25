@@ -147,6 +147,11 @@ python3 tools/match.py --e1 engine/tessera --e2 engine/tessera \
 # engine 1 = your new network, engine 2 = the built-in one; the Elo line is from engine 1's point of view
 ```
 
+Before the first game, `match.py` checks both engines: a network file that is missing
+or cannot be loaded stops it with a message, and so do two engines that play exactly the
+same moves (for example `loop/best.nnue` while it is still the built-in network). Such a
+match would always end at exactly 50%. `--allow-same` plays it anyway.
+
 (On Windows use `engine\tessera.exe` and `nets\tessera.nnue`.)
 
 What to expect, from the tests done while building this (300 games each at
