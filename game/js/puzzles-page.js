@@ -35,10 +35,10 @@ import {
 } from './puzzles.js';
 
 const PUZZLES_URL = 'game/puzzles/puzzles.txt';
-const SETUP_MS = 500;
-const REPLY_MS = 350;
+/** How long the position stands before the opponent's mistake is played; the clock starts after it. */
+const SETUP_MS = 180;
+const REPLY_MS = 200;
 const SOLUTION_STEP_MS = 800;
-const RUSH_NEXT_MS = 350;
 const RUSH_LOW_MS = 20_000;
 
 const byId = (id) => document.getElementById(id);
@@ -132,7 +132,7 @@ function hintSquares() {
   return move ? [move.slice(0, 2)] : [];
 }
 
-function drawBoard() {
+function drawBoard({ instant = false } = {}) {
   const chess = !round ? new Chess(START_FEN) : isBlind() && round.blindFen ? new Chess(round.blindFen) : round.attempt.chess;
   const played = round ? round.attempt.chess.history() : [];
   const last = round && isBlind() ? played[0] : played[played.length - 1];
@@ -148,6 +148,7 @@ function drawBoard() {
     marks: { arrows: marks.arrows, squares: [...marks.squares, ...hintSquares()] },
     markPreview,
     interactive: canMove(),
+    instant,
   });
 }
 
@@ -209,8 +210,8 @@ function drawControls() {
   ui.hint.disabled = ui.solution.disabled = !canMove();
 }
 
-function draw() {
-  drawBoard();
+function draw(options) {
+  drawBoard(options);
   ui.line.textContent = rush ? '' : lineText();
   drawControls();
   drawStats();
@@ -283,8 +284,9 @@ async function startRound({ puzzle, repeat }) {
   };
   round = current;
   message(goalText(), modeText());
-  draw();
-  await delay(rush ? RUSH_NEXT_MS : SETUP_MS);
+  // A new position appears at once; only the moves played in it slide.
+  draw({ instant: true });
+  await delay(SETUP_MS);
   if (round !== current || current.done) return;
   sound.playMove(playOpponent(attempt));
   current.blindFen = attempt.chess.fen();

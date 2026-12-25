@@ -10,6 +10,15 @@
   <link rel="stylesheet" href="game/css/base.css">
   <link rel="stylesheet" href="game/css/board.css">
   <link rel="stylesheet" href="game/css/puzzles.css">
+  <!-- Fetched together with the page instead of one after another once the scripts run. -->
+  <link rel="modulepreload" href="game/js/board-view.js">
+  <link rel="modulepreload" href="game/js/input.js">
+  <link rel="modulepreload" href="game/js/chess.js">
+  <link rel="modulepreload" href="game/js/sound.js">
+  <link rel="modulepreload" href="game/js/storage.js">
+  <link rel="modulepreload" href="game/js/puzzles.js">
+  <link rel="modulepreload" href="game/js/pieces.js">
+  <link rel="preload" href="game/puzzles/puzzles.txt" as="fetch" crossorigin>
   <script src="game/js/theme-boot.js"></script>
   <script type="module" src="game/js/puzzles-page.js"></script>
 </head>

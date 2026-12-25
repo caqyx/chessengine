@@ -18,6 +18,7 @@
  * @property {{from: string, to: string}[]} arrows
  * @property {{arrows: {from: string, to: string}[], squares: string[]}} marks   the user's own markings
  * @property {{from: string, to: string}|null} markPreview the arrow being drawn right now
+ * @property {boolean} [instant]                           place the pieces without sliding (a new position)
  * @property {boolean} interactive                          false while the board is locked
  */
 
@@ -343,7 +344,7 @@ export function createBoardView(root) {
       const flipped = model.orientation !== orientation;
       if (flipped) buildSquares(model.orientation);
       markSquares(model);
-      syncPieces(model.board, model.lastMove, flipped);
+      syncPieces(model.board, model.lastMove, flipped || Boolean(model.instant));
       drawArrows(model);
       root.classList.toggle('is-locked', !model.interactive);
     },
