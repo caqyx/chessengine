@@ -2,7 +2,7 @@
 
 A chess game for the browser and the chess engine it plays against, both written from scratch.
 
-- **Game** (`index.html`, `game/`): plain HTML/CSS/JS, no build step, no dependencies. Play against the engine or a second person, with clocks, move list, takebacks, an analysis mode (eval bar, best-move arrow, engine line), a game review (every move graded Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder, plus each player's precision) and FEN/PGN import and export.
+- **Game** (`index.html`, `game/`): plain HTML/CSS/JS, no build step, no dependencies. Play against the engine or a second person, with clocks, move list, takebacks, an analysis mode (eval bar, best-move arrow, engine line), a game review (every move graded Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder, plus each player's precision) and FEN/PGN import and export. A puzzle trainer (`puzzles.html`) practises calculating fast.
 - **Engine** (`engine/`): Tessera, a C++17 alpha-beta engine with a neural-network evaluation trained on its own games and on positions evaluated by Stockfish (from the public Lichess database). One code base builds a native UCI binary (for GUIs and testing) and a 480 kB WebAssembly module that runs inside the page in a Web Worker.
 
 ## Play
@@ -90,20 +90,34 @@ After a game (or for any game loaded from PGN), **Review game** under the move l
 
 How a move is graded (`game/js/review.js`): every score becomes a winning chance for the player who moved (the logistic curve Lichess uses), and the grade comes from how much of that chance the move gave away compared with the engine's best move: Best (the engine's move or one as good), Excellent (< 2 %), Good (< 5 %), Inaccuracy (< 10 %), Mistake (< 20 %), Blunder. On top of that: **Book** while the game follows a well-known opening line; **Brilliant** for a best or excellent move that gives up a piece (the opponent can win at least a minor piece for a pawn by plain captures) and still leaves the player at least equal; **Great** for the only good move, measured with a second search that leaves the best move out (`go searchmoves`); **Miss** for a move that lets an opponent's mistake or blunder go unpunished. Precision follows Lichess's published accuracy formula: an accuracy per move from the winning chance lost, averaged per player as the mean of a volatility-weighted mean and the harmonic mean. The grades are this repository's own rules in the spirit of the familiar review tools, not a copy of any of them, and Tessera's verdicts will differ from another engine's in close positions.
 
+## Puzzles
+
+**Puzzles** next to *New game* opens a trainer built to make you calculate faster. The puzzles come from Tessera's own self-play games and every solution is confirmed by Stockfish (`docs/puzzles.md`). Three modes:
+
+- **Practice**: one puzzle at a time, near your rating, against a target time. Solving within the target earns the most rating points; a slow solve earns fewer.
+- **Calculate**: the board stays on the first position while you enter the whole line, so you have to see it in your head.
+- **Rush**: as many as you can in 3 or 5 minutes, getting harder; three misses end it.
+
+"Time used" is the median share of the target time over your last 20 clean solves, next to the 20 before, so it shows whether you are getting faster. A missed puzzle comes back after eight others. Progress is stored in the browser only.
+
 ## Layout
 
 ```
 index.html                 the game
+puzzles.html               puzzle trainer
 rate.html                  in-browser rating match against capped Stockfish
 third_party/stockfish/     Stockfish.js lite build (GPLv3, not part of Tessera)
 game/js/chess.js           rules: legal moves, FEN, SAN, PGN, draw rules (perft-tested)
 game/js/review.js          game review: move grades and precision (node game/test/review.test.mjs)
 game/js/opening-book.js    the opening lines behind the "Book" grade
+game/js/puzzles.js         puzzle trainer rules: move checking, target times, rating (node game/test/puzzles.test.mjs)
+game/puzzles/puzzles.txt   the puzzles
 game/js/*.js, game/css/    UI
 game/test/rules.test.mjs   node game/test/rules.test.mjs
 engine/src/                engine sources
 engine/web/                engine.wasm + engine-worker.js used by the game
 docs/engine-protocol.md    contract between game and engine worker
+tools/make_puzzles.mjs     makes the puzzles from self-play positions (docs/puzzles.md)
 tools/match.py             engine-vs-engine match runner
 tools/tuner.cpp            fits the evaluation weights to self-play games
 tools/gen_data.py          generates self-play data on your own machine, stop and resume freely (docs/training.md)

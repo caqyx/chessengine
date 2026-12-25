@@ -133,6 +133,15 @@ export function attachBoardInput(view, hooks) {
     if (!press || event.pointerId !== press.pointerId) return;
     const finished = press;
     endPress();
+    if (!finished.node) {
+      // The page may accept a piece the board does not draw there (the puzzles' Calculate mode):
+      // there is nothing to drag along, but releasing over a target still plays the move.
+      const target = view.squareAt(event.clientX, event.clientY);
+      if (target && target !== finished.square && hooks.isTarget(finished.square, target)) {
+        hooks.move(finished.square, target);
+        return;
+      }
+    }
     if (!finished.dragging) {
       if (finished.wasSelected) hooks.select(null);
       return;

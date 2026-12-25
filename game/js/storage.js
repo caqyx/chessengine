@@ -8,6 +8,7 @@
 const GAME_KEY = 'chess.game.v1';
 const SETTINGS_KEY = 'chess.settings.v1';
 const REVIEW_KEY = 'chess.review.v1';
+const PUZZLES_KEY = 'chess.puzzles.v1';
 
 export const DEFAULT_SETTINGS = {
   /** 'auto' follows the system; 'light' and 'dark' are explicit choices. */
@@ -77,4 +78,13 @@ export function loadSavedReview() {
 
 export function saveReview(data) {
   return writeJson(REVIEW_KEY, data);
+}
+
+/** @returns {object|null} the puzzle trainer's progress (see puzzles.js) */
+export function loadPuzzleProgress() {
+  return readJson(PUZZLES_KEY);
+}
+
+export function savePuzzleProgress(progress) {
+  return writeJson(PUZZLES_KEY, progress);
 }
