@@ -24,6 +24,7 @@ import {
   createGame,
   createGameFromPgn,
   deserializeGame,
+  engineColor,
   exportPgn,
   fenAtPly,
   firstMoveInfo,
@@ -69,6 +70,7 @@ import {
 } from './storage.js';
 import { LABEL_INFO, classifyGame } from './review.js';
 import { runReview } from './review-runner.js';
+import { createChatter, endEvent, replyEvent, swingEvent } from './chatter.js';
 
 const ANALYSIS_MS = 3000;
 const HINT_MS = 1200;
@@ -81,6 +83,10 @@ const RESIGN_CONFIRM_MS = 3000;
 const LOW_TIME_MS = 10_000;
 /** The engine answers within a millisecond on low levels; its move is shown no sooner than this. */
 const MIN_THINK_MS = 300;
+/** How long a line of the engine stays on screen. */
+const SPEECH_MS = 6000;
+/** Chances from a shallower search are too rough to comment on. */
+const SWING_MIN_DEPTH = 8;
 
 const NOTICE_STUB = 'Engine unavailable, using random mover';
 const NOTICE_NO_ENGINE = 'Engine unavailable';
@@ -131,6 +137,10 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
   let resignArmed = false;
   let resignTimer = null;
   let engineNotice = '';
+  const chatter = createChatter();
+  /** The line the engine is saying, '' when it is quiet. */
+  let speech = '';
+  let speechTimer = null;
   let renderQueued = false;
   let darkTheme = applyTheme(settings.theme);
   /** The user's markings on the shown position (right mouse button): { arrows, squares }. */
@@ -202,9 +212,48 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
     if (probe.key !== key) return;
     const ply = livePly(game);
     const request = { ...searchFrom(ply), movetime: PROBE_MS, level: FULL_LEVEL };
-    probeEngine.search(request, (info) => {
+    const onInfo = (info) => {
       if (probe.key === key) rememberChances(ply, info);
+    };
+    probeEngine.search(request, onInfo).then((result) => {
+      if (result && probe.key === key) sayAboutSwing(ply);
     });
+  }
+
+  // -- what the engine says -----------------------------------------------------------
+
+  /** Shows a line about `event`, unless the chatter prefers to stay quiet. */
+  function say(event) {
+    if (!settings.chat || !engineColor(game) || engine.usingStub) return;
+    const line = chatter.line(event, livePly(game));
+    if (!line) return;
+    clearTimeout(speechTimer);
+    speech = line;
+    speechTimer = setTimeout(() => {
+      speech = '';
+      render();
+    }, SPEECH_MS);
+    render();
+  }
+
+  function hush() {
+    clearTimeout(speechTimer);
+    speech = '';
+  }
+
+  function sayAboutMove(mover) {
+    const over = outcome(game);
+    if (over) say(endEvent(over, game.humanColor));
+    else if (mover === engineColor(game)) say(replyEvent({ startFen: game.chess.startFen(), moves: game.moves }));
+  }
+
+  /** The person's turn has been probed: has either side gone wrong since their previous turn? */
+  function sayAboutSwing(ply) {
+    const before = ply >= 2 ? knownChances(ply - 2) : null;
+    const after = knownChances(ply);
+    if (!before || !after || Math.min(before.depth, after.depth) < SWING_MIN_DEPTH) return;
+    const event = swingEvent(before, after, game.humanColor);
+    if (event) say(event);
   }
 
   // -- win chances ------------------------------------------------------------------
@@ -483,6 +532,7 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
     views.board.cancelPromotion();
     commit();
     sound.play('end');
+    say(endEvent(outcome(game), game.humanColor));
   }
 
   // -- saving -----------------------------------------------------------------------
@@ -605,6 +655,7 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
       lead: color === 'w' ? material.lead : -material.lead,
       toMove: !over && game.chess.turn() === color,
       clock: clockModel(color, remaining, over),
+      speech: color === engineColor(game) ? speech : '',
     };
   }
 
@@ -729,6 +780,7 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
     commit();
     sound.playMove(game.moves[game.moves.length - 1]);
     if (outcome(game)) sound.play('end');
+    sayAboutMove(mover);
   }
 
   // -- markings (right mouse button) -----------------------------------------------------
@@ -821,6 +873,8 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
     forgetHint();
     disarmResign();
     if (engineNotice !== NOTICE_STUB && engineNotice !== NOTICE_NO_ENGINE) engineNotice = '';
+    hush();
+    chatter.reset(livePly(game));
     engine.newGame();
     engine.setLevel(game.level);
     probeEngine.newGame();
@@ -864,6 +918,7 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
       const fresh = () => createGame({ ...DEFAULT_OPTIONS });
       game = restored ?? fresh();
       gameSerial++;
+      chatter.reset(livePly(game));
       review = restoreReview();
       engine.setLevel(game.level);
       engine.init();
@@ -904,7 +959,10 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
       forgetHint();
       disarmResign();
       syncClockToGame();
+      hush();
+      chatter.reset(livePly(game));
       commit();
+      say('takeback');
     },
 
     hint() {
@@ -935,6 +993,7 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
       forgetHint();
       commit();
       sound.play('end');
+      say(endEvent(outcome(game), game.humanColor));
     },
 
     startReview,
@@ -977,6 +1036,7 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
       saveSettings(settings);
       replaceGame(createGame({ ...options, humanColor }));
       sound.play('start');
+      say('greeting');
     },
 
     /** Options to preselect in the New game dialog. */
@@ -1035,6 +1095,13 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
       commit();
     },
 
+    toggleChat() {
+      settings.chat = !settings.chat;
+      saveSettings(settings);
+      if (!settings.chat) hush();
+      render();
+    },
+
     toggleSound() {
       settings.sound = !settings.sound;
       saveSettings(settings);
@@ -1054,7 +1121,13 @@ export function createController({ views, engine, probeEngine, reviewEngine, toa
     },
 
     menuState() {
-      return { showLegalMoves: settings.showLegalMoves, winChance: settings.winChance, sound: settings.sound, darkTheme };
+      return {
+        showLegalMoves: settings.showLegalMoves,
+        winChance: settings.winChance,
+        chat: settings.chat,
+        sound: settings.sound,
+        darkTheme,
+      };
     },
 
     /** The engine client switched to the stub (or found no engine at all). */

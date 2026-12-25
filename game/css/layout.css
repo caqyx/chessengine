@@ -49,6 +49,7 @@
   height: 40px;
   padding: 0 var(--pad);
   min-width: 0;
+  container-type: inline-size;
 }
 
 .player-side {
@@ -113,6 +114,52 @@
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* What the engine says: a speech bubble next to its name. Empty (and invisible) most of the
+   time; it stays in the page so that screen readers announce a new line. */
+.player-speech {
+  position: relative;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 15px;
+  text-wrap: balance;
+}
+
+.player-speech:not(:empty) {
+  margin-left: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--paper);
+  animation: speech-in 160ms ease-out;
+}
+
+.player-speech:not(:empty)::before {
+  position: absolute;
+  top: calc(50% - 5px);
+  right: 100%;
+  border: solid transparent;
+  border-width: 5px 6px 5px 0;
+  border-right-color: var(--ink);
+  content: '';
+}
+
+@keyframes speech-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+/* On a narrow bar the bubble borrows the room of the name and the captured pieces while it is
+   up, and points at the colour dot instead. */
+@container (max-width: 560px) {
+  .is-talking .player-name,
+  .is-talking .player-captured,
+  .is-talking .player-lead {
+    display: none;
+  }
 }
 
 .player-clock {

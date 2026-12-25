@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS = {
   showLegalMoves: true,
   /** The win-chance indicator under the status line. */
   winChance: true,
+  /** Lines the engine says during a game (chatter.js). */
+  chat: true,
   /** Sound effects for moves, captures, checks, game start and end, low time. */
   sound: true,
   /** Options last used in the New game dialog. */
@@ -53,6 +55,7 @@ export function loadSettings() {
   settings.flipped = settings.flipped === true;
   settings.showLegalMoves = settings.showLegalMoves !== false;
   settings.winChance = settings.winChance !== false;
+  settings.chat = settings.chat !== false;
   settings.sound = settings.sound !== false;
   if (!REVIEW_TIMES_MS.includes(settings.reviewMs)) settings.reviewMs = DEFAULT_SETTINGS.reviewMs;
   return settings;

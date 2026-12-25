@@ -2,7 +2,7 @@
 
 A chess game for the browser and the chess engine it plays against, both written from scratch.
 
-- **Game** (`index.html`, `game/`): plain HTML/CSS/JS, no build step, no dependencies. Play against the engine or a second person, with clocks, move list, takebacks, an analysis mode (eval bar, best-move arrow, engine line), a game review (every move graded Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder, plus each player's precision) and FEN/PGN import and export. A puzzle trainer (`puzzles.html`) practises calculating fast.
+- **Game** (`index.html`, `game/`): plain HTML/CSS/JS, no build step, no dependencies. Play against the engine or a second person, with clocks, move list, takebacks, an analysis mode (eval bar, best-move arrow, engine line), a game review (every move graded Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder, plus each player's precision) and FEN/PGN import and export. The engine comments on the game as you play. A puzzle trainer (`puzzles.html`) practises calculating fast.
 - **Engine** (`engine/`): Tessera, a C++17 alpha-beta engine with a neural-network evaluation trained on its own games and on positions evaluated by Stockfish (from the public Lichess database). One code base builds a native UCI binary (for GUIs and testing) and a 480 kB WebAssembly module that runs inside the page in a Web Worker.
 
 ## Play
@@ -84,6 +84,10 @@ Measured against Stockfish (on the owner's PC, 2026-11-12): against Stockfish wi
 
 `rate.html` plays Tessera against Stockfish (the small single-threaded browser build, vendored in `third_party/stockfish/` under the GPLv3) with Stockfish's strength capped via `UCI_Elo`. The cap follows the running estimate, both engines get the same time per move, and the page shows an Elo estimate with a 95% interval. About 20 games give roughly +/-150; it works on a phone. The number is a rough placement: the cap was calibrated by Stockfish's authors at much longer time controls.
 
+## Engine chat
+
+While you play, the engine says a short preset line now and then in a bubble next to its name: when the game starts and ends, when a piece or a queen is won, on checks, castling, promotions, known openings and takebacks. The lines and the rules for when they appear are in `game/js/chatter.js`. They never point out something you could still use: a hanging piece is not mentioned until it is taken, and remarks about a bad move appear only while the win-chance bar, which shows the same thing, is on. *More -> Engine chat* turns it off.
+
 ## Game review
 
 After a game (or for any game loaded from PGN), **Review game** under the move list searches every position at full strength (Level 10) for a chosen time per move, 3 s by default. Each move then carries a badge in the move list, and the panel shows each player's precision and how many moves got each grade; stepping through the moves shows a line about the move on the board and the engine's better move.
@@ -109,6 +113,7 @@ rate.html                  in-browser rating match against capped Stockfish
 third_party/stockfish/     Stockfish.js lite build (GPLv3, not part of Tessera)
 game/js/chess.js           rules: legal moves, FEN, SAN, PGN, draw rules (perft-tested)
 game/js/review.js          game review: move grades and precision (node game/test/review.test.mjs)
+game/js/chatter.js         what the engine says and when (node game/test/chatter.test.mjs)
 game/js/opening-book.js    the opening lines behind the "Book" grade
 game/js/puzzles.js         puzzle trainer rules: move checking, target times, rating (node game/test/puzzles.test.mjs)
 game/puzzles/puzzles.txt   the puzzles
