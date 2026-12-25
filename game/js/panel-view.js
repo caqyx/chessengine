@@ -28,6 +28,7 @@ function playerBar(root) {
     name: root.querySelector('.player-name'),
     captured: root.querySelector('.player-captured'),
     lead: root.querySelector('.player-lead'),
+    speech: root.querySelector('.player-speech'),
     clock: root.querySelector('.player-clock'),
   };
 }
@@ -86,6 +87,8 @@ export function createPanelView() {
     setText(bar.name, player.name);
     setHtml(bar.captured, capturedHtml(player.captured, player.color === 'w' ? 'b' : 'w'));
     setText(bar.lead, player.lead > 0 ? `+${player.lead}` : '');
+    setText(bar.speech, player.speech);
+    bar.root.classList.toggle('is-talking', player.speech !== '');
     bar.root.classList.toggle('is-turn', player.toMove);
     renderClock(bar, player.clock);
   }
@@ -155,7 +158,7 @@ export function createPanelView() {
     /**
      * @param {object} model
      *   players  { top, bottom } each { color, name, captured: string[], lead, toMove,
-     *              clock: { text, running, low } | null }
+     *              clock: { text, running, low } | null, speech: string }
      *   status   { line, over, review: string|null }
      *   controls { canBack, canForward, canUndo, canHint, hintBusy, canResign, resignArmed,
      *              analysisOn, analysisLocked }

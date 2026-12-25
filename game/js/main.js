@@ -141,6 +141,10 @@ function createMenuActions(controller, dialogs, toast) {
       controller.toggleWinChance();
       dialogs.menu.reflect(controller.menuState());
     },
+    'toggle-chat': () => {
+      controller.toggleChat();
+      dialogs.menu.reflect(controller.menuState());
+    },
     'toggle-sound': () => {
       controller.toggleSound();
       dialogs.menu.reflect(controller.menuState());
