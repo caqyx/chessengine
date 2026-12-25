@@ -30,6 +30,16 @@
   letter-spacing: -0.015em;
 }
 
+.masthead-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.masthead a.btn {
+  color: inherit;
+  text-decoration: none;
+}
+
 /* -- player bars --------------------------------------------------------------------- */
 
 .player {

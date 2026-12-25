@@ -1,0 +1,245 @@
+/*
+ * puzzles.css - layout of the puzzle trainer (puzzles.html).
+ *
+ * Phone: one column with the board edge to edge. Wide windows: board on the left, everything
+ * else in a panel on the right, sized so the page fits without scrolling.
+ */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.trainer {
+  --pad: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: max(320px, min(100%, calc(100dvh - 330px)));
+  margin: 0 auto;
+  padding: 6px 0 calc(16px + env(safe-area-inset-bottom));
+}
+
+.trainer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 var(--pad);
+}
+
+.trainer-title {
+  font: 500 27px/1.1 var(--font-serif);
+  letter-spacing: -0.015em;
+}
+
+.trainer a.btn {
+  color: inherit;
+  text-decoration: none;
+}
+
+.trainer-modes {
+  padding: 0 var(--pad);
+}
+
+.trainer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 var(--pad);
+}
+
+/* -- timer: fills up to the target time, or empties during a rush ------------------------ */
+
+.trainer-timer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.trainer-timer-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--wash);
+  overflow: hidden;
+}
+
+.trainer-timer-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.trainer-timer.is-late .trainer-timer-bar span {
+  background: var(--ink-muted);
+}
+
+.trainer-timer.is-low .trainer-timer-bar span {
+  background: var(--danger);
+}
+
+.trainer-timer-text {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -- message ------------------------------------------------------------------------------ */
+
+.trainer-message {
+  /* Room for every message, so the buttons below stay in place under a thumb. */
+  min-height: 92px;
+}
+
+.trainer-prompt {
+  font: 500 21px/1.25 var(--font-serif);
+  letter-spacing: -0.005em;
+}
+
+.trainer-prompt.is-wrong {
+  color: var(--danger);
+}
+
+.trainer-detail {
+  margin-top: 2px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.trainer-line {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.trainer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.trainer-actions .btn {
+  flex: 1 1 auto;
+  padding: 0 10px;
+}
+
+/* -- figures ------------------------------------------------------------------------------- */
+
+.trainer-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.trainer-stats div {
+  padding: 10px 8px 0 0;
+}
+
+.trainer-stats dt {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.trainer-stats dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trainer-stats small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* -- two columns ---------------------------------------------------------------------------- */
+
+@media (min-width: 900px) and (min-aspect-ratio: 4/5), (min-width: 560px) and (min-aspect-ratio: 3/2) {
+  body {
+    display: grid;
+    min-height: 100dvh;
+    place-items: center;
+  }
+
+  .trainer {
+    --pad: 0px;
+    --panel: clamp(270px, 30vw, 380px);
+    --gap: clamp(16px, 3.2vw, 44px);
+    display: grid;
+    grid-template-columns: min(100dvh - 32px, 100vw - var(--panel) - var(--gap) - 56px) var(--panel);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'board head'
+      'board modes'
+      'board panel';
+    gap: 0 var(--gap);
+    max-width: none;
+    padding: 0;
+  }
+
+  .trainer-head {
+    grid-area: head;
+    padding-bottom: 20px;
+  }
+
+  .trainer-title {
+    font-size: 34px;
+    line-height: 1;
+  }
+
+  .trainer-modes {
+    grid-area: modes;
+    padding-bottom: 20px;
+  }
+
+  .trainer-board {
+    grid-area: board;
+  }
+
+  .trainer-panel {
+    grid-area: panel;
+    gap: 18px;
+  }
+
+  .trainer-prompt {
+    font-size: 24px;
+  }
+
+  .trainer-message {
+    min-height: 116px;
+  }
+}
+
+/* A phone held sideways. */
+@media (min-width: 560px) and (min-aspect-ratio: 3/2) and (max-height: 520px) {
+  .trainer-head,
+  .trainer-modes {
+    padding-bottom: 8px;
+  }
+
+  .trainer-title {
+    font-size: 24px;
+  }
+
+  .trainer-prompt {
+    font-size: 18px;
+  }
+
+  .trainer-panel {
+    gap: 8px;
+  }
+
+  .trainer-message {
+    min-height: 74px;
+  }
+}

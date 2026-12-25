@@ -120,6 +120,14 @@ export function createSound({ enabled = true } = {}) {
       bell(t + 0.16, 659, 0.1, 0.5);
       bell(t + 0.32, 523, 0.11, 0.9);
     },
+    solved: (t) => {
+      bell(t, 784, 0.09, 0.3);
+      bell(t + 0.09, 1175, 0.09, 0.45);
+    },
+    wrong: (t) => {
+      tone(t, 196, 0.3, 0.16, { drop: 0.8 });
+      tone(t + 0.1, 156, 0.3, 0.22, { drop: 0.8 });
+    },
     lowtime: (t) => {
       tone(t, 1600, 0.12, 0.05);
       tone(t + 0.14, 1600, 0.12, 0.05);
